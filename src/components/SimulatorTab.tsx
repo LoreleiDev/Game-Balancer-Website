@@ -15,9 +15,11 @@ import {
   GameProject,
   ItemRule,
   PlayerAbility,
+  PlayerExecutionProfile,
   SimulationSnapshot,
 } from '../types/game';
 import { BattleSimulationResult, runBattleSimulation } from '../lib/formulaEngine';
+import { getMechanicsSummaryLabel, normalizeMechanicsConfig } from '../lib/mechanicsPresets';
 
 interface SimulatorTabProps {
   game: GameProject;
@@ -41,9 +43,16 @@ export function SimulatorTab({
   const [selectedBossId, setSelectedBossId] = useState<string>(bosses[0]?.id ?? '');
   const [playerLevel, setPlayerLevel] = useState<number>(game.playerConfig.level);
   const [maxDurationSec, setMaxDurationSec] = useState<number>(180);
+  const [executionProfile, setExecutionProfile] = useState<PlayerExecutionProfile>('average');
   const [itemRules, setItemRules] = useState<ItemRule[]>([]);
   const [result, setResult] = useState<BattleSimulationResult | null>(null);
   const [savingSnap, setSavingSnap] = useState(false);
+
+  const mechanics = useMemo(
+    () => normalizeMechanicsConfig(game.mechanicsConfig),
+    [game.mechanicsConfig]
+  );
+  const isTurnBased = mechanics.combatMode === 'turn_based';
 
   // Sync default boss & smart item triggers
   useEffect(() => {
@@ -80,12 +89,14 @@ export function SimulatorTab({
     const sim = runBattleSimulation({
       playerConfig: game.playerConfig,
       formula: game.formulaConfig,
+      mechanics,
       boss: activeBoss,
       abilities,
       items,
       itemRules,
       playerLevelOverride: playerLevel,
       maxDurationSec,
+      executionProfile,
     });
     setResult(sim);
   };
@@ -138,9 +149,22 @@ export function SimulatorTab({
     <div className="space-y-6">
       {/* Configuration Panel */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 text-xs">
+          <span className="text-slate-500">
+            Sistem Aktif:{' '}
+            <strong className="text-slate-900">{getMechanicsSummaryLabel(mechanics)}</strong>
+            {isTurnBased ? ` · Resource: ${mechanics.resourceLabel}` : ''}
+          </span>
+          {mechanics.customRules.filter((r) => r.enabled).length > 0 && (
+            <span className="text-blue-700 font-medium">
+              {mechanics.customRules.filter((r) => r.enabled).length} aturan kustom aktif
+            </span>
+          )}
+        </div>
+
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1 max-w-2xl">
-            <label className="block space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 flex-1 max-w-3xl">
+            <label className="block space-y-1 sm:col-span-2">
               <span className="text-xs font-medium text-slate-700">Pilih Boss</span>
               <select
                 value={activeBoss?.id ?? ''}
@@ -165,17 +189,32 @@ export function SimulatorTab({
                 className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
               />
             </label>
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-700">Batas Waktu (dtk)</span>
-              <input
-                type="number"
-                min={10}
-                max={600}
-                value={maxDurationSec}
-                onChange={(e) => setMaxDurationSec(Math.max(10, parseInt(e.target.value, 10) || 180))}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
-              />
-            </label>
+            {isTurnBased ? (
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-slate-700">Profil Eksekusi</span>
+                <select
+                  value={executionProfile}
+                  onChange={(e) => setExecutionProfile(e.target.value as PlayerExecutionProfile)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="average">Rata-rata</option>
+                  <option value="perfect">Sempurna (100%)</option>
+                  <option value="casual">Pemula</option>
+                </select>
+              </label>
+            ) : (
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-slate-700">Batas Waktu (dtk)</span>
+                <input
+                  type="number"
+                  min={10}
+                  max={600}
+                  value={maxDurationSec}
+                  onChange={(e) => setMaxDurationSec(Math.max(10, parseInt(e.target.value, 10) || 180))}
+                  className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
+                />
+              </label>
+            )}
           </div>
 
           <button
@@ -225,10 +264,10 @@ export function SimulatorTab({
                           className="px-2 py-1 bg-white border border-slate-300 rounded text-[11px]"
                         >
                           <option value="hp_below_pct">HP &le; %</option>
-                          <option value="energy_below_pct">Energi &le; %</option>
+                          <option value="energy_below_pct">{mechanics.resourceLabel} &le; %</option>
                           <option value="boss_phase_2">Saat Boss Fase 2</option>
                           <option value="battle_start">Awal Battle</option>
-                          <option value="interval_sec">Tiap N detik</option>
+                          <option value="interval_sec">Tiap N {isTurnBased ? 'ronde' : 'detik'}</option>
                         </select>
                         {(rule.trigger === 'hp_below_pct' ||
                           rule.trigger === 'energy_below_pct' ||
@@ -257,7 +296,7 @@ export function SimulatorTab({
         <div className="space-y-6">
           <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span
                   className={`text-lg font-bold font-display ${
                     result.outcome === 'Menang'
@@ -270,9 +309,19 @@ export function SimulatorTab({
                   Hasil: {result.outcome}
                 </span>
                 <span className="text-xs text-slate-500 font-mono tabular-nums">
-                  {result.durationSec} detik · Player DPS {result.totalPlayerDps.toLocaleString('id-ID')} · Boss DPS {result.totalBossDps.toLocaleString('id-ID')}
+                  {result.durationSec} {result.unitLabel} · DMG/
+                  {result.unitLabel === 'ronde' ? 'ronde' : 'dtk'} Player{' '}
+                  {result.totalPlayerDps.toLocaleString('id-ID')} · Boss{' '}
+                  {result.totalBossDps.toLocaleString('id-ID')}
                 </span>
               </div>
+              {result.combatMode === 'turn_based' && (
+                <p className="text-xs text-slate-600 font-mono tabular-nums">
+                  1 More: {result.extraTurnsTriggered}× · Parry: {result.parriesTriggered}× · Dodge:{' '}
+                  {result.dodgesTriggered}× · Break: {result.staggersTriggered}× · Finisher:{' '}
+                  {result.finishersTriggered}× · Aturan Kustom: {result.customRuleTriggers}×
+                </p>
+              )}
               <p className="text-sm text-slate-600">{result.recommendation}</p>
             </div>
             <button
@@ -298,7 +347,11 @@ export function SimulatorTab({
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={result.timeline} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                    <XAxis dataKey="sec" tick={{ fontSize: 11, fill: '#475569' }} unit="s" />
+                    <XAxis
+                      dataKey="sec"
+                      tick={{ fontSize: 11, fill: '#475569' }}
+                      unit={result.unitLabel === 'ronde' ? 'r' : 's'}
+                    />
                     <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#475569' }} unit="%" />
                     <Tooltip
                       contentStyle={{
@@ -375,7 +428,7 @@ export function SimulatorTab({
               {result.logs.map((entry, idx) => (
                 <div key={idx} className="px-5 py-2.5 flex items-start gap-4">
                   <span className="font-mono tabular-nums text-slate-400 w-12 shrink-0">
-                    {entry.sec.toFixed(1)}s
+                    {result.unitLabel === 'ronde' ? `R${entry.sec}` : `${entry.sec.toFixed(1)}s`}
                   </span>
                   <span
                     className={`w-14 shrink-0 font-medium ${

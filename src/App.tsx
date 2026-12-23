@@ -10,6 +10,7 @@ import {
   Package,
   Plus,
   Skull,
+  SlidersHorizontal,
   Swords,
   Trash2,
   X,
@@ -37,6 +38,7 @@ import {
   BossProfile,
   FormulaConfig,
   GameProject,
+  MechanicsConfig,
   PlayerAbility,
   PlayerConfig,
   SimulationSnapshot,
@@ -46,6 +48,7 @@ import { OverviewTab } from './components/OverviewTab';
 import { AbilitiesTab } from './components/AbilitiesTab';
 import { ItemsTab } from './components/ItemsTab';
 import { BossesTab } from './components/BossesTab';
+import { MechanicsTab } from './components/MechanicsTab';
 import { FormulasTab } from './components/FormulasTab';
 import { SimulatorTab } from './components/SimulatorTab';
 
@@ -54,6 +57,7 @@ const NAV_ITEMS: { id: ActiveSection; label: string; icon: typeof LayoutDashboar
   { id: 'abilities', label: 'Player & Skill', icon: Swords },
   { id: 'items', label: 'Item Battle', icon: Package },
   { id: 'bosses', label: 'Boss & Mekanik', icon: Skull },
+  { id: 'mechanics', label: 'Mekanik Game', icon: SlidersHorizontal },
   { id: 'formulas', label: 'Rumus Perhitungan', icon: Calculator },
   { id: 'simulator', label: 'Simulasi Battle', icon: FlaskConical },
 ];
@@ -221,6 +225,15 @@ export default function App() {
     showToast('Rumus perhitungan berhasil disimpan.');
   };
 
+  const handleSaveMechanics = async (cfg: MechanicsConfig) => {
+    if (!activeGame) return;
+    await updateGameProject(activeGame.id, { mechanicsConfig: cfg });
+    setGames((prev) =>
+      prev.map((g) => (g.id === activeGame.id ? { ...g, mechanicsConfig: cfg } : g))
+    );
+    showToast('Mekanik pertarungan berhasil disimpan.');
+  };
+
   const handleSaveItem = async (
     data: Omit<BattleItem, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>,
     existingId?: string
@@ -297,6 +310,7 @@ export default function App() {
         description: activeGame.description,
         playerConfig: activeGame.playerConfig,
         formulaConfig: activeGame.formulaConfig,
+        mechanicsConfig: activeGame.mechanicsConfig,
       },
       items: items.map(({ id: _i, ownerId: _o, createdAt: _c, updatedAt: _u, ...rest }) => rest),
       bosses: bosses.map(({ id: _i, ownerId: _o, createdAt: _c, updatedAt: _u, ...rest }) => rest),
@@ -667,6 +681,13 @@ export default function App() {
                   abilities={abilities}
                   onSaveBoss={handleSaveBoss}
                   onDeleteBoss={handleDeleteBoss}
+                />
+              )}
+              {activeSection === 'mechanics' && (
+                <MechanicsTab
+                  key={activeGame.id}
+                  game={activeGame}
+                  onSaveMechanics={handleSaveMechanics}
                 />
               )}
               {activeSection === 'formulas' && (

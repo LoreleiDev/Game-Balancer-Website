@@ -38,6 +38,10 @@
         "formulaConfig": {
           "type": "object"
         },
+        "mechanicsConfig": {
+          "type": "object",
+          "description": "Custom combat system rules including turn-based, Press Turn, AP, Parry/Dodge, QTE, Stagger, and user-defined custom mechanics."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

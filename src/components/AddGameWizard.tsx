@@ -6,6 +6,7 @@ import {
   BOSS_TIERS,
   BossProfile,
   DEFAULT_FORMULA_CONFIG,
+  DEFAULT_MECHANICS_CONFIG,
   DEFAULT_PLAYER_CONFIG,
   EFFECT_STATS,
   ELEMENT_TYPES,
@@ -13,11 +14,13 @@ import {
   GAME_GENRES,
   GameGenre,
   ITEM_CATEGORIES,
+  MechanicsConfig,
   MitigationModel,
   PlayerAbility,
   PlayerConfig,
   WEAKNESS_TYPES,
 } from '../types/game';
+import { MECHANICS_PRESETS } from '../lib/mechanicsPresets';
 
 interface AddGameWizardProps {
   open: boolean;
@@ -28,6 +31,7 @@ interface AddGameWizardProps {
     description: string;
     playerConfig: PlayerConfig;
     formulaConfig: FormulaConfig;
+    mechanicsConfig: MechanicsConfig;
     items: Omit<BattleItem, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>[];
     bosses: Omit<BossProfile, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>[];
     abilities: Omit<PlayerAbility, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>[];
@@ -52,6 +56,9 @@ export function AddGameWizard({ open, onClose, onSubmit }: AddGameWizardProps) {
   const [description, setDescription] = useState('');
   const [playerConfig, setPlayerConfig] = useState<PlayerConfig>({ ...DEFAULT_PLAYER_CONFIG });
   const [formulaConfig, setFormulaConfig] = useState<FormulaConfig>({ ...DEFAULT_FORMULA_CONFIG });
+  const [mechanicsConfig, setMechanicsConfig] = useState<MechanicsConfig>({
+    ...DEFAULT_MECHANICS_CONFIG,
+  });
 
   const [items, setItems] = useState<
     Omit<BattleItem, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>[]
@@ -175,6 +182,7 @@ export function AddGameWizard({ open, onClose, onSubmit }: AddGameWizardProps) {
         description: description.trim(),
         playerConfig,
         formulaConfig,
+        mechanicsConfig,
         items: items.filter((i) => i.name.trim().length > 0),
         bosses: bosses.filter((b) => b.name.trim().length > 0),
         abilities: abilities.filter((a) => a.name.trim().length > 0),
@@ -287,6 +295,50 @@ export function AddGameWizard({ open, onClose, onSubmit }: AddGameWizardProps) {
                     ))}
                   </select>
                 </label>
+              </div>
+
+              <div className="space-y-2">
+                <span className="text-xs font-medium text-slate-700 block">
+                  Sistem / Mekanik Pertarungan
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {MECHANICS_PRESETS.filter((p) => p.id !== 'custom').map((preset) => {
+                    const active = mechanicsConfig.presetId === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          setMechanicsConfig({
+                            ...preset.config,
+                            customRules: preset.config.customRules.map((r) => ({ ...r })),
+                          });
+                          if (preset.config.combatMode === 'turn_based' && genre === 'Action RPG') {
+                            setGenre('Turn-Based RPG');
+                          }
+                        }}
+                        className={`text-left p-3 rounded-lg border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-blue-50/70 border-blue-600'
+                            : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <p
+                          className={`text-xs font-semibold ${
+                            active ? 'text-blue-800' : 'text-slate-900'
+                          }`}
+                        >
+                          {preset.name}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{preset.reference}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Semua aturan (Press Turn, Baton Pass, AP, QTE, Parry, Stagger, atau aturan kustom
+                  buatan sendiri) dapat diubah kapan saja di menu <strong>Mekanik Game</strong>.
+                </p>
               </div>
               <label className="block space-y-1.5">
                 <span className="text-xs font-medium text-slate-700">

@@ -22,10 +22,13 @@ import {
   BattleItem,
   BossProfile,
   clampNum,
+  CustomMechanicRule,
   DEFAULT_FORMULA_CONFIG,
+  DEFAULT_MECHANICS_CONFIG,
   DEFAULT_PLAYER_CONFIG,
   FormulaConfig,
   GameProject,
+  MechanicsConfig,
   PlayerAbility,
   PlayerConfig,
   SimulationSnapshot,
@@ -86,6 +89,57 @@ export function sanitizeFormulaConfig(cfg: FormulaConfig): FormulaConfig {
       DEFAULT_FORMULA_CONFIG.targetPlayerSurvivalMinSec
     ),
     notes: trimStr(cfg.notes, 500),
+  };
+}
+
+export function sanitizeMechanicsConfig(raw?: Partial<MechanicsConfig> | null): MechanicsConfig {
+  const cfg = { ...DEFAULT_MECHANICS_CONFIG, ...(raw ?? {}) };
+  const cleanRules: CustomMechanicRule[] = Array.isArray(cfg.customRules)
+    ? cfg.customRules.slice(0, 20).map((r, idx) => ({
+        id: trimStr(r.id || `rule_${idx + 1}`, 48) || `rule_${idx + 1}`,
+        name: trimStr(r.name, 50) || 'Aturan Kustom',
+        enabled: Boolean(r.enabled),
+        trigger: r.trigger,
+        triggerValue: clampNum(r.triggerValue, 0, 999, 1),
+        effectType: r.effectType,
+        effectValue: clampNum(r.effectValue, -10000, 10000, 10),
+        description: trimStr(r.description, 200),
+      }))
+    : [];
+  return {
+    presetId: cfg.presetId,
+    combatMode: cfg.combatMode,
+    resourceMode: cfg.resourceMode,
+    resourceLabel: trimStr(cfg.resourceLabel, 24) || 'Energi',
+    startingResourcePct: clampNum(cfg.startingResourcePct, 0, 100, 40),
+    resourceGainPerTurn: clampNum(cfg.resourceGainPerTurn, 0, 1000, 12),
+    baseTurnsPerRound: clampNum(Math.round(cfg.baseTurnsPerRound), 1, 8, 2),
+    extraTurnOnWeakness: Boolean(cfg.extraTurnOnWeakness),
+    extraTurnOnCrit: Boolean(cfg.extraTurnOnCrit),
+    resistTurnPenalty: Boolean(cfg.resistTurnPenalty),
+    maxBonusTurnsPerRound: clampNum(Math.round(cfg.maxBonusTurnsPerRound), 0, 8, 2),
+    batonPassEnabled: Boolean(cfg.batonPassEnabled),
+    batonPassDamageStepPct: clampNum(cfg.batonPassDamageStepPct, 0, 200, 25),
+    qteEnabled: Boolean(cfg.qteEnabled),
+    qteSuccessRatePct: clampNum(cfg.qteSuccessRatePct, 0, 100, 75),
+    qteBonusDamagePct: clampNum(cfg.qteBonusDamagePct, 0, 300, 25),
+    reactiveDefenseMode: cfg.reactiveDefenseMode,
+    parrySuccessRatePct: clampNum(cfg.parrySuccessRatePct, 0, 100, 50),
+    dodgeSuccessRatePct: clampNum(cfg.dodgeSuccessRatePct, 0, 100, 30),
+    parryDamageReductionPct: clampNum(cfg.parryDamageReductionPct, 0, 100, 100),
+    parryCounterMultiplierPct: clampNum(cfg.parryCounterMultiplierPct, 0, 1000, 160),
+    parryResourceGain: clampNum(cfg.parryResourceGain, 0, 500, 15),
+    staggerEnabled: Boolean(cfg.staggerEnabled),
+    staggerGaugeMax: clampNum(cfg.staggerGaugeMax, 10, 10000, 100),
+    staggerPerHit: clampNum(cfg.staggerPerHit, 0, 1000, 18),
+    staggerWeaknessBonus: clampNum(cfg.staggerWeaknessBonus, 0, 1000, 22),
+    staggerDamageMultiplierPct: clampNum(cfg.staggerDamageMultiplierPct, 100, 500, 150),
+    staggerSkipTurns: clampNum(Math.round(cfg.staggerSkipTurns), 0, 5, 1),
+    finisherEnabled: Boolean(cfg.finisherEnabled),
+    finisherName: trimStr(cfg.finisherName, 50) || 'Serangan Penutup',
+    finisherMultiplierPct: clampNum(cfg.finisherMultiplierPct, 50, 2000, 320),
+    itemConsumesTurn: Boolean(cfg.itemConsumesTurn),
+    customRules: cleanRules,
   };
 }
 
@@ -211,6 +265,7 @@ export async function createFullGameProject(input: {
   description: string;
   playerConfig: PlayerConfig;
   formulaConfig: FormulaConfig;
+  mechanicsConfig?: MechanicsConfig;
   items: Omit<BattleItem, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>[];
   bosses: Omit<BossProfile, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>[];
   abilities: Omit<PlayerAbility, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>[];
@@ -218,51 +273,68 @@ export async function createFullGameProject(input: {
   const uid = requireUid();
   const gameId = generateSafeId('game');
   try {
-    const batch = writeBatch(db);
-    const now = serverTimestamp();
-
-    batch.set(doc(db, 'games', gameId), {
+    await setDoc(doc(db, 'games', gameId), {
       ownerId: uid,
       name: trimStr(input.name, 80) || 'Game Baru',
       genre: input.genre,
       description: trimStr(input.description, 400),
       playerConfig: sanitizePlayerConfig(input.playerConfig),
       formulaConfig: sanitizeFormulaConfig(input.formulaConfig),
-      createdAt: now,
-      updatedAt: now,
+      mechanicsConfig: sanitizeMechanicsConfig(input.mechanicsConfig),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     });
 
+    const childWrites: Array<{ path: string; id: string; data: Record<string, unknown> }> = [];
+
     for (const raw of input.items.slice(0, 40)) {
-      const id = generateSafeId('item');
-      batch.set(doc(db, `games/${gameId}/items`, id), {
-        ownerId: uid,
-        ...sanitizeItemPayload(raw),
-        createdAt: now,
-        updatedAt: now,
+      childWrites.push({
+        path: `games/${gameId}/items`,
+        id: generateSafeId('item'),
+        data: {
+          ownerId: uid,
+          ...sanitizeItemPayload(raw),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
       });
     }
 
     for (const raw of input.bosses.slice(0, 25)) {
-      const id = generateSafeId('boss');
-      batch.set(doc(db, `games/${gameId}/bosses`, id), {
-        ownerId: uid,
-        ...sanitizeBossPayload(raw),
-        createdAt: now,
-        updatedAt: now,
+      childWrites.push({
+        path: `games/${gameId}/bosses`,
+        id: generateSafeId('boss'),
+        data: {
+          ownerId: uid,
+          ...sanitizeBossPayload(raw),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
       });
     }
 
     for (const raw of input.abilities.slice(0, 50)) {
-      const id = generateSafeId('ab');
-      batch.set(doc(db, `games/${gameId}/abilities`, id), {
-        ownerId: uid,
-        ...sanitizeAbilityPayload(raw),
-        createdAt: now,
-        updatedAt: now,
+      childWrites.push({
+        path: `games/${gameId}/abilities`,
+        id: generateSafeId('ab'),
+        data: {
+          ownerId: uid,
+          ...sanitizeAbilityPayload(raw),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
       });
     }
 
-    await batch.commit();
+    // Commit in chunks of 10 to stay well under Firestore Security Rules lookup limits per batch
+    for (let i = 0; i < childWrites.length; i += 10) {
+      const batch = writeBatch(db);
+      for (const entry of childWrites.slice(i, i + 10)) {
+        batch.set(doc(db, entry.path, entry.id), entry.data);
+      }
+      await batch.commit();
+    }
+
     return gameId;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `games/${gameId}`);
@@ -280,7 +352,12 @@ export async function createSampleGame(): Promise<string> {
 
 export async function updateGameProject(
   gameId: string,
-  patch: Partial<Pick<GameProject, 'name' | 'genre' | 'description' | 'playerConfig' | 'formulaConfig'>>
+  patch: Partial<
+    Pick<
+      GameProject,
+      'name' | 'genre' | 'description' | 'playerConfig' | 'formulaConfig' | 'mechanicsConfig'
+    >
+  >
 ): Promise<void> {
   const path = `games/${gameId}`;
   try {
@@ -290,6 +367,8 @@ export async function updateGameProject(
     if (patch.description !== undefined) clean.description = trimStr(patch.description, 400);
     if (patch.playerConfig !== undefined) clean.playerConfig = sanitizePlayerConfig(patch.playerConfig);
     if (patch.formulaConfig !== undefined) clean.formulaConfig = sanitizeFormulaConfig(patch.formulaConfig);
+    if (patch.mechanicsConfig !== undefined)
+      clean.mechanicsConfig = sanitizeMechanicsConfig(patch.mechanicsConfig);
     await updateDoc(doc(db, 'games', gameId), clean);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
@@ -306,13 +385,20 @@ export async function deleteGameProject(gameId: string): Promise<void> {
       getDocs(query(collection(db, `${base}/abilities`), where('ownerId', '==', uid), limit(100))),
       getDocs(query(collection(db, `${base}/simulations`), where('ownerId', '==', uid), limit(100))),
     ]);
-    const batch = writeBatch(db);
-    itemsSnap.docs.forEach((d) => batch.delete(d.ref));
-    bossesSnap.docs.forEach((d) => batch.delete(d.ref));
-    abilitiesSnap.docs.forEach((d) => batch.delete(d.ref));
-    simsSnap.docs.forEach((d) => batch.delete(d.ref));
-    batch.delete(doc(db, 'games', gameId));
-    await batch.commit();
+    const childRefs = [
+      ...itemsSnap.docs.map((d) => d.ref),
+      ...bossesSnap.docs.map((d) => d.ref),
+      ...abilitiesSnap.docs.map((d) => d.ref),
+      ...simsSnap.docs.map((d) => d.ref),
+    ];
+    for (let i = 0; i < childRefs.length; i += 10) {
+      const batch = writeBatch(db);
+      for (const ref of childRefs.slice(i, i + 10)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+    await deleteDoc(doc(db, 'games', gameId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, base);
   }

@@ -18,6 +18,7 @@ import {
   SimulationSnapshot,
 } from '../types/game';
 import { analyzeBossBalance, computePlayerStats } from '../lib/formulaEngine';
+import { getMechanicsSummaryLabel } from '../lib/mechanicsPresets';
 
 interface OverviewTabProps {
   game: GameProject;
@@ -73,8 +74,7 @@ export function OverviewTab({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-slate-200">
         <div className="space-y-1.5 max-w-2xl">
           <p className="text-xs font-medium text-slate-500">
-            {game.genre} · Target TTK {game.formulaConfig.targetTtkMinSec}–
-            {game.formulaConfig.targetTtkMaxSec} detik · Mitigasi{' '}
+            {game.genre} · {getMechanicsSummaryLabel(game.mechanicsConfig)} · Mitigasi{' '}
             {game.formulaConfig.mitigationModel === 'percentage'
               ? 'Persentase'
               : game.formulaConfig.mitigationModel === 'flat_subtract'
@@ -91,6 +91,13 @@ export function OverviewTab({
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('mechanics')}
+            className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            Mekanik Game
+          </button>
           <button
             type="button"
             onClick={() => onNavigate('formulas')}

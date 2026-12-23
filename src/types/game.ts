@@ -132,6 +132,90 @@ export type MitigationModel = 'percentage' | 'flat_subtract' | 'hybrid' | 'custo
 export type CritFormulaMode = 'expected' | 'always' | 'never';
 export type SimOutcome = 'Menang' | 'Kalah' | 'Timeout';
 
+// --- Custom Combat Mechanics Types ---
+export type MechanicsPresetId =
+  | 'action_realtime'
+  | 'press_turn_jrpg'
+  | 'reactive_turn_based'
+  | 'classic_turn_based'
+  | 'custom';
+
+export type CombatMode = 'realtime' | 'turn_based';
+export type ResourceMode = 'energy' | 'mp' | 'ap';
+export type ReactiveDefenseMode = 'none' | 'dodge_only' | 'parry_dodge';
+export type PlayerExecutionProfile = 'average' | 'perfect' | 'casual';
+
+export type CustomRuleTrigger =
+  | 'always'
+  | 'on_weakness'
+  | 'on_crit'
+  | 'on_parry'
+  | 'on_stagger'
+  | 'on_phase_2'
+  | 'every_n_turns';
+
+export type CustomRuleEffect =
+  | 'bonus_dmg_pct'
+  | 'dmg_reduction_pct'
+  | 'heal_pct'
+  | 'gain_resource'
+  | 'stagger_add'
+  | 'extra_turn'
+  | 'self_hp_cost_pct'
+  | 'boss_atk_down_pct';
+
+export interface CustomMechanicRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  trigger: CustomRuleTrigger;
+  triggerValue: number;
+  effectType: CustomRuleEffect;
+  effectValue: number;
+  description: string;
+}
+
+export interface MechanicsConfig {
+  presetId: MechanicsPresetId;
+  combatMode: CombatMode;
+  resourceMode: ResourceMode;
+  resourceLabel: string;
+  startingResourcePct: number;
+  resourceGainPerTurn: number;
+  baseTurnsPerRound: number;
+  // Press Turn / 1 More (Persona, Metaphor)
+  extraTurnOnWeakness: boolean;
+  extraTurnOnCrit: boolean;
+  resistTurnPenalty: boolean;
+  maxBonusTurnsPerRound: number;
+  batonPassEnabled: boolean;
+  batonPassDamageStepPct: number;
+  // Reactive QTE & Parry/Dodge (Expedition 33)
+  qteEnabled: boolean;
+  qteSuccessRatePct: number;
+  qteBonusDamagePct: number;
+  reactiveDefenseMode: ReactiveDefenseMode;
+  parrySuccessRatePct: number;
+  dodgeSuccessRatePct: number;
+  parryDamageReductionPct: number;
+  parryCounterMultiplierPct: number;
+  parryResourceGain: number;
+  // Break / Stagger & Finisher (All-Out / Synthesis)
+  staggerEnabled: boolean;
+  staggerGaugeMax: number;
+  staggerPerHit: number;
+  staggerWeaknessBonus: number;
+  staggerDamageMultiplierPct: number;
+  staggerSkipTurns: number;
+  finisherEnabled: boolean;
+  finisherName: string;
+  finisherMultiplierPct: number;
+  // Item usage rule inside turn-based
+  itemConsumesTurn: boolean;
+  // Custom user-defined mechanic modules
+  customRules: CustomMechanicRule[];
+}
+
 export interface PlayerConfig {
   level: number;
   baseHp: number;
@@ -172,6 +256,7 @@ export interface GameProject {
   description: string;
   playerConfig: PlayerConfig;
   formulaConfig: FormulaConfig;
+  mechanicsConfig?: MechanicsConfig;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -270,6 +355,7 @@ export type ActiveSection =
   | 'abilities'
   | 'items'
   | 'bosses'
+  | 'mechanics'
   | 'formulas'
   | 'simulator';
 
@@ -303,6 +389,42 @@ export const DEFAULT_FORMULA_CONFIG: FormulaConfig = {
   targetTtkMaxSec: 120,
   targetPlayerSurvivalMinSec: 30,
   notes: 'Mitigasi persentase agar DEF tetap berguna tanpa membuat damage menjadi 0 di endgame.',
+};
+
+export const DEFAULT_MECHANICS_CONFIG: MechanicsConfig = {
+  presetId: 'action_realtime',
+  combatMode: 'realtime',
+  resourceMode: 'energy',
+  resourceLabel: 'Energi',
+  startingResourcePct: 40,
+  resourceGainPerTurn: 12,
+  baseTurnsPerRound: 2,
+  extraTurnOnWeakness: false,
+  extraTurnOnCrit: false,
+  resistTurnPenalty: false,
+  maxBonusTurnsPerRound: 2,
+  batonPassEnabled: false,
+  batonPassDamageStepPct: 25,
+  qteEnabled: false,
+  qteSuccessRatePct: 75,
+  qteBonusDamagePct: 25,
+  reactiveDefenseMode: 'none',
+  parrySuccessRatePct: 50,
+  dodgeSuccessRatePct: 30,
+  parryDamageReductionPct: 100,
+  parryCounterMultiplierPct: 160,
+  parryResourceGain: 15,
+  staggerEnabled: false,
+  staggerGaugeMax: 100,
+  staggerPerHit: 18,
+  staggerWeaknessBonus: 22,
+  staggerDamageMultiplierPct: 150,
+  staggerSkipTurns: 1,
+  finisherEnabled: false,
+  finisherName: 'Serangan Penutup',
+  finisherMultiplierPct: 320,
+  itemConsumesTurn: true,
+  customRules: [],
 };
 
 export function clampNum(val: number, min: number, max: number, fallback = min): number {

@@ -33,6 +33,11 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/games/$(gameId))
         && get(/databases/$(database)/documents/games/$(gameId)).data.ownerId == request.auth.uid;
     }
+    function isGameOwnerAfter(gameId) {
+      return isSignedIn()
+        && existsAfter(/databases/$(database)/documents/games/$(gameId))
+        && getAfter(/databases/$(database)/documents/games/$(gameId)).data.ownerId == request.auth.uid;
+    }
 
     // Enum helpers
     function isValidGenre(genre) {
@@ -123,6 +128,71 @@ service cloud.firestore {
         && isStringBounded(cfg.notes, 0, 500);
     }
 
+    function isValidMechanicsConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll([
+          'presetId', 'combatMode', 'resourceMode', 'resourceLabel',
+          'startingResourcePct', 'resourceGainPerTurn', 'baseTurnsPerRound',
+          'extraTurnOnWeakness', 'extraTurnOnCrit', 'resistTurnPenalty',
+          'maxBonusTurnsPerRound', 'batonPassEnabled', 'batonPassDamageStepPct',
+          'qteEnabled', 'qteSuccessRatePct', 'qteBonusDamagePct',
+          'reactiveDefenseMode', 'parrySuccessRatePct', 'dodgeSuccessRatePct',
+          'parryDamageReductionPct', 'parryCounterMultiplierPct', 'parryResourceGain',
+          'staggerEnabled', 'staggerGaugeMax', 'staggerPerHit', 'staggerWeaknessBonus',
+          'staggerDamageMultiplierPct', 'staggerSkipTurns',
+          'finisherEnabled', 'finisherName', 'finisherMultiplierPct',
+          'itemConsumesTurn', 'customRules'
+        ])
+        && cfg.keys().hasOnly([
+          'presetId', 'combatMode', 'resourceMode', 'resourceLabel',
+          'startingResourcePct', 'resourceGainPerTurn', 'baseTurnsPerRound',
+          'extraTurnOnWeakness', 'extraTurnOnCrit', 'resistTurnPenalty',
+          'maxBonusTurnsPerRound', 'batonPassEnabled', 'batonPassDamageStepPct',
+          'qteEnabled', 'qteSuccessRatePct', 'qteBonusDamagePct',
+          'reactiveDefenseMode', 'parrySuccessRatePct', 'dodgeSuccessRatePct',
+          'parryDamageReductionPct', 'parryCounterMultiplierPct', 'parryResourceGain',
+          'staggerEnabled', 'staggerGaugeMax', 'staggerPerHit', 'staggerWeaknessBonus',
+          'staggerDamageMultiplierPct', 'staggerSkipTurns',
+          'finisherEnabled', 'finisherName', 'finisherMultiplierPct',
+          'itemConsumesTurn', 'customRules'
+        ])
+        && cfg.presetId in ['action_realtime', 'press_turn_jrpg', 'reactive_turn_based', 'classic_turn_based', 'custom']
+        && cfg.combatMode in ['realtime', 'turn_based']
+        && cfg.resourceMode in ['energy', 'mp', 'ap']
+        && isStringBounded(cfg.resourceLabel, 1, 24)
+        && isNumberBounded(cfg.startingResourcePct, 0, 100)
+        && isNumberBounded(cfg.resourceGainPerTurn, 0, 1000)
+        && isNumberBounded(cfg.baseTurnsPerRound, 1, 8)
+        && cfg.extraTurnOnWeakness is bool
+        && cfg.extraTurnOnCrit is bool
+        && cfg.resistTurnPenalty is bool
+        && isNumberBounded(cfg.maxBonusTurnsPerRound, 0, 8)
+        && cfg.batonPassEnabled is bool
+        && isNumberBounded(cfg.batonPassDamageStepPct, 0, 200)
+        && cfg.qteEnabled is bool
+        && isNumberBounded(cfg.qteSuccessRatePct, 0, 100)
+        && isNumberBounded(cfg.qteBonusDamagePct, 0, 300)
+        && cfg.reactiveDefenseMode in ['none', 'dodge_only', 'parry_dodge']
+        && isNumberBounded(cfg.parrySuccessRatePct, 0, 100)
+        && isNumberBounded(cfg.dodgeSuccessRatePct, 0, 100)
+        && isNumberBounded(cfg.parryDamageReductionPct, 0, 100)
+        && isNumberBounded(cfg.parryCounterMultiplierPct, 0, 1000)
+        && isNumberBounded(cfg.parryResourceGain, 0, 500)
+        && cfg.staggerEnabled is bool
+        && isNumberBounded(cfg.staggerGaugeMax, 10, 10000)
+        && isNumberBounded(cfg.staggerPerHit, 0, 1000)
+        && isNumberBounded(cfg.staggerWeaknessBonus, 0, 1000)
+        && isNumberBounded(cfg.staggerDamageMultiplierPct, 100, 500)
+        && isNumberBounded(cfg.staggerSkipTurns, 0, 5)
+        && cfg.finisherEnabled is bool
+        && isStringBounded(cfg.finisherName, 1, 50)
+        && isNumberBounded(cfg.finisherMultiplierPct, 50, 2000)
+        && cfg.itemConsumesTurn is bool
+        && cfg.customRules is list
+        && cfg.customRules.size() <= 20
+        && (cfg.customRules.size() == 0 || cfg.customRules[0] is map);
+    }
+
     // Entity validation blueprints
     function isValidGame(data) {
       return data.keys().hasAll([
@@ -131,7 +201,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'name', 'genre', 'description',
-          'playerConfig', 'formulaConfig', 'createdAt', 'updatedAt'
+          'playerConfig', 'formulaConfig', 'mechanicsConfig', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -140,6 +210,7 @@ service cloud.firestore {
         && isStringBounded(data.description, 0, 400)
         && isValidPlayerConfig(data.playerConfig)
         && isValidFormulaConfig(data.formulaConfig)
+        && (!('mechanicsConfig' in data) || isValidMechanicsConfig(data.mechanicsConfig))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -291,7 +362,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'name', 'genre', 'description', 'playerConfig', 'formulaConfig', 'updatedAt'
+          'name', 'genre', 'description', 'playerConfig', 'formulaConfig', 'mechanicsConfig', 'updatedAt'
         ]);
       allow delete: if isVerified() && isValidId(gameId) && existing().ownerId == request.auth.uid;
 
@@ -306,7 +377,7 @@ service cloud.firestore {
           && isValidItem(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
-          && isGameOwner(gameId);
+          && isGameOwnerAfter(gameId);
         allow update: if isVerified()
           && isValidId(gameId) && isValidId(itemId)
           && isValidItem(incoming())
@@ -335,7 +406,7 @@ service cloud.firestore {
           && isValidBoss(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
-          && isGameOwner(gameId);
+          && isGameOwnerAfter(gameId);
         allow update: if isVerified()
           && isValidId(gameId) && isValidId(bossId)
           && isValidBoss(incoming())
@@ -366,7 +437,7 @@ service cloud.firestore {
           && isValidAbility(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
-          && isGameOwner(gameId);
+          && isGameOwnerAfter(gameId);
         allow update: if isVerified()
           && isValidId(gameId) && isValidId(abilityId)
           && isValidAbility(incoming())
@@ -396,7 +467,7 @@ service cloud.firestore {
           && isValidId(gameId) && isValidId(simId)
           && isValidSimulation(incoming())
           && incoming().createdAt == request.time
-          && isGameOwner(gameId);
+          && isGameOwnerAfter(gameId);
         allow update: if false;
         allow delete: if isVerified() && isValidId(gameId) && isValidId(simId)
           && existing().ownerId == request.auth.uid
