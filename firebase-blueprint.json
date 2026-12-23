@@ -1,0 +1,450 @@
+{
+  "entities": {
+    "GameProject": {
+      "title": "GameProject",
+      "description": "A game balancing workspace containing base player stats and calculation formulas.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "genre": {
+          "type": "string",
+          "enum": [
+            "Action RPG",
+            "Turn-Based RPG",
+            "MOBA / Arena",
+            "Roguelike",
+            "Souls-like",
+            "Strategy / Idle",
+            "Lainnya"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "playerConfig": {
+          "type": "object"
+        },
+        "formulaConfig": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "genre",
+        "description",
+        "playerConfig",
+        "formulaConfig",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BattleItem": {
+      "title": "BattleItem",
+      "description": "Usable battle item configuration for balancing consumption and stat effects.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Heal",
+            "Mana / Energi",
+            "Buff Stat",
+            "Shield",
+            "Serangan / Bomb",
+            "Debuff",
+            "Revive",
+            "Lainnya"
+          ]
+        },
+        "effectStat": {
+          "type": "string",
+          "enum": [
+            "HP",
+            "HP%",
+            "ATK%",
+            "DEF%",
+            "SPD%",
+            "Crit Rate%",
+            "Crit DMG%",
+            "Energy",
+            "Shield",
+            "Flat DMG",
+            "Boss DEF Down%",
+            "Lainnya"
+          ]
+        },
+        "effectValue": {
+          "type": "number"
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "cooldownSec": {
+          "type": "number"
+        },
+        "maxPerBattle": {
+          "type": "number"
+        },
+        "cost": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "effectStat",
+        "effectValue",
+        "durationSec",
+        "cooldownSec",
+        "maxPerBattle",
+        "cost",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BossProfile": {
+      "title": "BossProfile",
+      "description": "Boss stats, phases, enrage timer, and elemental profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["Mini Boss", "Main Boss", "Raid Boss", "Secret Boss"]
+        },
+        "level": {
+          "type": "number"
+        },
+        "maxHp": {
+          "type": "number"
+        },
+        "atk": {
+          "type": "number"
+        },
+        "def": {
+          "type": "number"
+        },
+        "element": {
+          "type": "string",
+          "enum": ["Fisik", "Api", "Air", "Petir", "Angin", "Cahaya", "Gelap", "Netral"]
+        },
+        "weakness": {
+          "type": "string",
+          "enum": ["Tidak Ada", "Fisik", "Api", "Air", "Petir", "Angin", "Cahaya", "Gelap"]
+        },
+        "attackIntervalSec": {
+          "type": "number"
+        },
+        "enrageTimeSec": {
+          "type": "number"
+        },
+        "enrageAtkMultiplier": {
+          "type": "number"
+        },
+        "phaseCount": {
+          "type": "number"
+        },
+        "phase2ThresholdPct": {
+          "type": "number"
+        },
+        "phase2AtkMultiplier": {
+          "type": "number"
+        },
+        "phase2DefMultiplier": {
+          "type": "number"
+        },
+        "armorShield": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "tier",
+        "level",
+        "maxHp",
+        "atk",
+        "def",
+        "element",
+        "weakness",
+        "attackIntervalSec",
+        "enrageTimeSec",
+        "enrageAtkMultiplier",
+        "phaseCount",
+        "phase2ThresholdPct",
+        "phase2AtkMultiplier",
+        "phase2DefMultiplier",
+        "armorShield",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerAbility": {
+      "title": "PlayerAbility",
+      "description": "Player basic attack, skill, ultimate, passive, or other combat mechanic.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Serangan Dasar", "Skill", "Ultimate", "Pasif", "Mekanik Lain"]
+        },
+        "element": {
+          "type": "string",
+          "enum": ["Fisik", "Api", "Air", "Petir", "Angin", "Cahaya", "Gelap", "Netral"]
+        },
+        "damageMultiplierPct": {
+          "type": "number"
+        },
+        "flatDamage": {
+          "type": "number"
+        },
+        "hitCount": {
+          "type": "number"
+        },
+        "cooldownSec": {
+          "type": "number"
+        },
+        "castTimeSec": {
+          "type": "number"
+        },
+        "energyCost": {
+          "type": "number"
+        },
+        "energyGain": {
+          "type": "number"
+        },
+        "healPct": {
+          "type": "number"
+        },
+        "shieldPct": {
+          "type": "number"
+        },
+        "buffAtkPct": {
+          "type": "number"
+        },
+        "buffDefPct": {
+          "type": "number"
+        },
+        "buffDurationSec": {
+          "type": "number"
+        },
+        "canCrit": {
+          "type": "boolean"
+        },
+        "ignoreDefPct": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "type",
+        "element",
+        "damageMultiplierPct",
+        "flatDamage",
+        "hitCount",
+        "cooldownSec",
+        "castTimeSec",
+        "energyCost",
+        "energyGain",
+        "healPct",
+        "shieldPct",
+        "buffAtkPct",
+        "buffDefPct",
+        "buffDurationSec",
+        "canCrit",
+        "ignoreDefPct",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SimulationSnapshot": {
+      "title": "SimulationSnapshot",
+      "description": "Saved deterministic battle simulation run summary for comparing balance iterations.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bossId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bossName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["Menang", "Kalah", "Timeout"]
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "playerHpLeftPct": {
+          "type": "number"
+        },
+        "bossHpLeftPct": {
+          "type": "number"
+        },
+        "totalPlayerDps": {
+          "type": "number"
+        },
+        "totalBossDps": {
+          "type": "number"
+        },
+        "itemsUsedCount": {
+          "type": "number"
+        },
+        "formulaModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "bossId",
+        "bossName",
+        "outcome",
+        "durationSec",
+        "playerHpLeftPct",
+        "bossHpLeftPct",
+        "totalPlayerDps",
+        "totalBossDps",
+        "itemsUsedCount",
+        "formulaModel",
+        "summary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameProject" },
+      "description": "Game balancing projects owned by a verified user."
+    },
+    "/games/{gameId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/BattleItem" },
+      "description": "Battle items belonging to a game project."
+    },
+    "/games/{gameId}/bosses/{bossId}": {
+      "schema": { "$ref": "#/entities/BossProfile" },
+      "description": "Boss profiles and mechanics belonging to a game project."
+    },
+    "/games/{gameId}/abilities/{abilityId}": {
+      "schema": { "$ref": "#/entities/PlayerAbility" },
+      "description": "Player attacks, skills, ultimates, and passives belonging to a game project."
+    },
+    "/games/{gameId}/simulations/{simId}": {
+      "schema": { "$ref": "#/entities/SimulationSnapshot" },
+      "description": "Saved simulation run snapshots belonging to a game project."
+    }
+  }
+}

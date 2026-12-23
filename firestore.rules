@@ -1,0 +1,407 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isNumberBounded(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+    function isGameOwner(gameId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/games/$(gameId))
+        && get(/databases/$(database)/documents/games/$(gameId)).data.ownerId == request.auth.uid;
+    }
+
+    // Enum helpers
+    function isValidGenre(genre) {
+      return genre in ['Action RPG', 'Turn-Based RPG', 'MOBA / Arena', 'Roguelike', 'Souls-like', 'Strategy / Idle', 'Lainnya'];
+    }
+    function isValidItemCategory(cat) {
+      return cat in ['Heal', 'Mana / Energi', 'Buff Stat', 'Shield', 'Serangan / Bomb', 'Debuff', 'Revive', 'Lainnya'];
+    }
+    function isValidEffectStat(stat) {
+      return stat in ['HP', 'HP%', 'ATK%', 'DEF%', 'SPD%', 'Crit Rate%', 'Crit DMG%', 'Energy', 'Shield', 'Flat DMG', 'Boss DEF Down%', 'Lainnya'];
+    }
+    function isValidBossTier(tier) {
+      return tier in ['Mini Boss', 'Main Boss', 'Raid Boss', 'Secret Boss'];
+    }
+    function isValidElement(el) {
+      return el in ['Fisik', 'Api', 'Air', 'Petir', 'Angin', 'Cahaya', 'Gelap', 'Netral'];
+    }
+    function isValidWeakness(el) {
+      return el in ['Tidak Ada', 'Fisik', 'Api', 'Air', 'Petir', 'Angin', 'Cahaya', 'Gelap'];
+    }
+    function isValidAbilityType(t) {
+      return t in ['Serangan Dasar', 'Skill', 'Ultimate', 'Pasif', 'Mekanik Lain'];
+    }
+    function isValidMitigationModel(m) {
+      return m in ['percentage', 'flat_subtract', 'hybrid', 'custom'];
+    }
+    function isValidCritMode(m) {
+      return m in ['expected', 'always', 'never'];
+    }
+    function isValidSimOutcome(o) {
+      return o in ['Menang', 'Kalah', 'Timeout'];
+    }
+
+    // Embedded map validators
+    function isValidPlayerConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll([
+          'level', 'baseHp', 'baseAtk', 'baseDef', 'baseSpd',
+          'baseEnergy', 'energyRegen', 'critRate', 'critDamage',
+          'hpPerLevel', 'atkPerLevel', 'defPerLevel', 'maxItemSlots'
+        ])
+        && cfg.keys().hasOnly([
+          'level', 'baseHp', 'baseAtk', 'baseDef', 'baseSpd',
+          'baseEnergy', 'energyRegen', 'critRate', 'critDamage',
+          'hpPerLevel', 'atkPerLevel', 'defPerLevel', 'maxItemSlots'
+        ])
+        && isNumberBounded(cfg.level, 1, 999)
+        && isNumberBounded(cfg.baseHp, 1, 100000000)
+        && isNumberBounded(cfg.baseAtk, 1, 10000000)
+        && isNumberBounded(cfg.baseDef, 0, 10000000)
+        && isNumberBounded(cfg.baseSpd, 1, 10000)
+        && isNumberBounded(cfg.baseEnergy, 0, 10000)
+        && isNumberBounded(cfg.energyRegen, 0, 1000)
+        && isNumberBounded(cfg.critRate, 0, 100)
+        && isNumberBounded(cfg.critDamage, 100, 1000)
+        && isNumberBounded(cfg.hpPerLevel, 0, 1000000)
+        && isNumberBounded(cfg.atkPerLevel, 0, 100000)
+        && isNumberBounded(cfg.defPerLevel, 0, 100000)
+        && isNumberBounded(cfg.maxItemSlots, 0, 30);
+    }
+
+    function isValidFormulaConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll([
+          'mitigationModel', 'defenseConstantK', 'minDamagePercent',
+          'critFormulaMode', 'elementalWeaknessBonus', 'elementalResistPenalty',
+          'customDamageFormula', 'customHealFormula', 'itemDiminishingReturn',
+          'targetTtkMinSec', 'targetTtkMaxSec', 'targetPlayerSurvivalMinSec', 'notes'
+        ])
+        && cfg.keys().hasOnly([
+          'mitigationModel', 'defenseConstantK', 'minDamagePercent',
+          'critFormulaMode', 'elementalWeaknessBonus', 'elementalResistPenalty',
+          'customDamageFormula', 'customHealFormula', 'itemDiminishingReturn',
+          'targetTtkMinSec', 'targetTtkMaxSec', 'targetPlayerSurvivalMinSec', 'notes'
+        ])
+        && isValidMitigationModel(cfg.mitigationModel)
+        && isNumberBounded(cfg.defenseConstantK, 1, 100000)
+        && isNumberBounded(cfg.minDamagePercent, 0, 100)
+        && isValidCritMode(cfg.critFormulaMode)
+        && isNumberBounded(cfg.elementalWeaknessBonus, 0, 500)
+        && isNumberBounded(cfg.elementalResistPenalty, 0, 95)
+        && isStringBounded(cfg.customDamageFormula, 1, 240)
+        && isStringBounded(cfg.customHealFormula, 1, 240)
+        && isNumberBounded(cfg.itemDiminishingReturn, 0, 90)
+        && isNumberBounded(cfg.targetTtkMinSec, 1, 3600)
+        && isNumberBounded(cfg.targetTtkMaxSec, 1, 7200)
+        && isNumberBounded(cfg.targetPlayerSurvivalMinSec, 1, 3600)
+        && isStringBounded(cfg.notes, 0, 500);
+    }
+
+    // Entity validation blueprints
+    function isValidGame(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'genre', 'description',
+          'playerConfig', 'formulaConfig', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'genre', 'description',
+          'playerConfig', 'formulaConfig', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.name, 1, 80)
+        && isValidGenre(data.genre)
+        && isStringBounded(data.description, 0, 400)
+        && isValidPlayerConfig(data.playerConfig)
+        && isValidFormulaConfig(data.formulaConfig)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'category', 'effectStat', 'effectValue',
+          'durationSec', 'cooldownSec', 'maxPerBattle', 'cost', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'category', 'effectStat', 'effectValue',
+          'durationSec', 'cooldownSec', 'maxPerBattle', 'cost', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.name, 1, 60)
+        && isValidItemCategory(data.category)
+        && isValidEffectStat(data.effectStat)
+        && isNumberBounded(data.effectValue, -10000000, 10000000)
+        && isNumberBounded(data.durationSec, 0, 3600)
+        && isNumberBounded(data.cooldownSec, 0, 3600)
+        && isNumberBounded(data.maxPerBattle, 0, 999)
+        && isNumberBounded(data.cost, 0, 100000000)
+        && isStringBounded(data.notes, 0, 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBoss(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'tier', 'level', 'maxHp', 'atk', 'def',
+          'element', 'weakness', 'attackIntervalSec', 'enrageTimeSec',
+          'enrageAtkMultiplier', 'phaseCount', 'phase2ThresholdPct',
+          'phase2AtkMultiplier', 'phase2DefMultiplier', 'armorShield',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'tier', 'level', 'maxHp', 'atk', 'def',
+          'element', 'weakness', 'attackIntervalSec', 'enrageTimeSec',
+          'enrageAtkMultiplier', 'phaseCount', 'phase2ThresholdPct',
+          'phase2AtkMultiplier', 'phase2DefMultiplier', 'armorShield',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.name, 1, 60)
+        && isValidBossTier(data.tier)
+        && isNumberBounded(data.level, 1, 999)
+        && isNumberBounded(data.maxHp, 1, 1000000000)
+        && isNumberBounded(data.atk, 0, 10000000)
+        && isNumberBounded(data.def, 0, 10000000)
+        && isValidElement(data.element)
+        && isValidWeakness(data.weakness)
+        && isNumberBounded(data.attackIntervalSec, 0.2, 60)
+        && isNumberBounded(data.enrageTimeSec, 0, 3600)
+        && isNumberBounded(data.enrageAtkMultiplier, 1, 20)
+        && isNumberBounded(data.phaseCount, 1, 5)
+        && isNumberBounded(data.phase2ThresholdPct, 0, 100)
+        && isNumberBounded(data.phase2AtkMultiplier, 0.1, 10)
+        && isNumberBounded(data.phase2DefMultiplier, 0.1, 10)
+        && isNumberBounded(data.armorShield, 0, 100000000)
+        && isStringBounded(data.notes, 0, 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAbility(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'type', 'element', 'damageMultiplierPct',
+          'flatDamage', 'hitCount', 'cooldownSec', 'castTimeSec',
+          'energyCost', 'energyGain', 'healPct', 'shieldPct',
+          'buffAtkPct', 'buffDefPct', 'buffDurationSec', 'canCrit',
+          'ignoreDefPct', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'type', 'element', 'damageMultiplierPct',
+          'flatDamage', 'hitCount', 'cooldownSec', 'castTimeSec',
+          'energyCost', 'energyGain', 'healPct', 'shieldPct',
+          'buffAtkPct', 'buffDefPct', 'buffDurationSec', 'canCrit',
+          'ignoreDefPct', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.name, 1, 60)
+        && isValidAbilityType(data.type)
+        && isValidElement(data.element)
+        && isNumberBounded(data.damageMultiplierPct, 0, 10000)
+        && isNumberBounded(data.flatDamage, 0, 10000000)
+        && isNumberBounded(data.hitCount, 1, 50)
+        && isNumberBounded(data.cooldownSec, 0, 600)
+        && isNumberBounded(data.castTimeSec, 0, 30)
+        && isNumberBounded(data.energyCost, 0, 10000)
+        && isNumberBounded(data.energyGain, 0, 10000)
+        && isNumberBounded(data.healPct, 0, 500)
+        && isNumberBounded(data.shieldPct, 0, 500)
+        && isNumberBounded(data.buffAtkPct, 0, 500)
+        && isNumberBounded(data.buffDefPct, 0, 500)
+        && isNumberBounded(data.buffDurationSec, 0, 300)
+        && data.canCrit is bool
+        && isNumberBounded(data.ignoreDefPct, 0, 100)
+        && isStringBounded(data.notes, 0, 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSimulation(data) {
+      return data.keys().hasAll([
+          'ownerId', 'bossId', 'bossName', 'outcome', 'durationSec',
+          'playerHpLeftPct', 'bossHpLeftPct', 'totalPlayerDps', 'totalBossDps',
+          'itemsUsedCount', 'formulaModel', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'bossId', 'bossName', 'outcome', 'durationSec',
+          'playerHpLeftPct', 'bossHpLeftPct', 'totalPlayerDps', 'totalBossDps',
+          'itemsUsedCount', 'formulaModel', 'summary', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.bossId)
+        && isStringBounded(data.bossName, 1, 60)
+        && isValidSimOutcome(data.outcome)
+        && isNumberBounded(data.durationSec, 0, 7200)
+        && isNumberBounded(data.playerHpLeftPct, 0, 100)
+        && isNumberBounded(data.bossHpLeftPct, 0, 100)
+        && isNumberBounded(data.totalPlayerDps, 0, 100000000)
+        && isNumberBounded(data.totalBossDps, 0, 100000000)
+        && isNumberBounded(data.itemsUsedCount, 0, 999)
+        && isStringBounded(data.formulaModel, 1, 40)
+        && isStringBounded(data.summary, 0, 250)
+        && data.createdAt is timestamp;
+    }
+
+    // /games/{gameId}
+    match /games/{gameId} {
+      allow get: if isSignedIn() && isValidId(gameId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(gameId)
+        && isValidGame(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(gameId)
+        && isValidGame(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'genre', 'description', 'playerConfig', 'formulaConfig', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(gameId) && existing().ownerId == request.auth.uid;
+
+      // /games/{gameId}/items/{itemId}
+      match /items/{itemId} {
+        allow get: if isSignedIn() && isValidId(gameId) && isValidId(itemId)
+          && existing().ownerId == request.auth.uid
+          && isGameOwner(gameId);
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid && isGameOwner(gameId);
+        allow create: if isVerified()
+          && isValidId(gameId) && isValidId(itemId)
+          && isValidItem(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isGameOwner(gameId);
+        allow update: if isVerified()
+          && isValidId(gameId) && isValidId(itemId)
+          && isValidItem(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'effectStat', 'effectValue', 'durationSec',
+            'cooldownSec', 'maxPerBattle', 'cost', 'notes', 'updatedAt'
+          ])
+          && isGameOwner(gameId);
+        allow delete: if isVerified() && isValidId(gameId) && isValidId(itemId)
+          && existing().ownerId == request.auth.uid
+          && isGameOwner(gameId);
+      }
+
+      // /games/{gameId}/bosses/{bossId}
+      match /bosses/{bossId} {
+        allow get: if isSignedIn() && isValidId(gameId) && isValidId(bossId)
+          && existing().ownerId == request.auth.uid
+          && isGameOwner(gameId);
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid && isGameOwner(gameId);
+        allow create: if isVerified()
+          && isValidId(gameId) && isValidId(bossId)
+          && isValidBoss(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isGameOwner(gameId);
+        allow update: if isVerified()
+          && isValidId(gameId) && isValidId(bossId)
+          && isValidBoss(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'tier', 'level', 'maxHp', 'atk', 'def', 'element', 'weakness',
+            'attackIntervalSec', 'enrageTimeSec', 'enrageAtkMultiplier', 'phaseCount',
+            'phase2ThresholdPct', 'phase2AtkMultiplier', 'phase2DefMultiplier',
+            'armorShield', 'notes', 'updatedAt'
+          ])
+          && isGameOwner(gameId);
+        allow delete: if isVerified() && isValidId(gameId) && isValidId(bossId)
+          && existing().ownerId == request.auth.uid
+          && isGameOwner(gameId);
+      }
+
+      // /games/{gameId}/abilities/{abilityId}
+      match /abilities/{abilityId} {
+        allow get: if isSignedIn() && isValidId(gameId) && isValidId(abilityId)
+          && existing().ownerId == request.auth.uid
+          && isGameOwner(gameId);
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid && isGameOwner(gameId);
+        allow create: if isVerified()
+          && isValidId(gameId) && isValidId(abilityId)
+          && isValidAbility(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isGameOwner(gameId);
+        allow update: if isVerified()
+          && isValidId(gameId) && isValidId(abilityId)
+          && isValidAbility(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'type', 'element', 'damageMultiplierPct', 'flatDamage',
+            'hitCount', 'cooldownSec', 'castTimeSec', 'energyCost', 'energyGain',
+            'healPct', 'shieldPct', 'buffAtkPct', 'buffDefPct', 'buffDurationSec',
+            'canCrit', 'ignoreDefPct', 'notes', 'updatedAt'
+          ])
+          && isGameOwner(gameId);
+        allow delete: if isVerified() && isValidId(gameId) && isValidId(abilityId)
+          && existing().ownerId == request.auth.uid
+          && isGameOwner(gameId);
+      }
+
+      // /games/{gameId}/simulations/{simId}
+      match /simulations/{simId} {
+        allow get: if isSignedIn() && isValidId(gameId) && isValidId(simId)
+          && existing().ownerId == request.auth.uid
+          && isGameOwner(gameId);
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid && isGameOwner(gameId);
+        allow create: if isVerified()
+          && isValidId(gameId) && isValidId(simId)
+          && isValidSimulation(incoming())
+          && incoming().createdAt == request.time
+          && isGameOwner(gameId);
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(gameId) && isValidId(simId)
+          && existing().ownerId == request.auth.uid
+          && isGameOwner(gameId);
+      }
+    }
+  }
+}

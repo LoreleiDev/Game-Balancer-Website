@@ -1,0 +1,6 @@
+{
+  "name": "Timbang Game",
+  "description": "Studio balancing game untuk mengatur item battle, mekanik boss, skill dan ultimate player, rumus perhitungan damage, serta simulasi pertarungan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
